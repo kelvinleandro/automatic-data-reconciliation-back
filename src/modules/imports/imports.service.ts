@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +7,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { Queue } from 'bullmq';
 import type { Repository } from 'typeorm';
+import {
+  type NormalizationJobPayload,
+  QUEUE_NAMES,
+} from '../../common/queues/queue.constants.js';
 import {
   buildImportStorageKey,
   StorageService,
@@ -96,6 +102,8 @@ export class ImportsService {
     private readonly columnMappingsService: ColumnMappingsService,
     private readonly storageService: StorageService,
     private readonly auditService: AuditService,
+    @InjectQueue(QUEUE_NAMES.NORMALIZATION)
+    private readonly normalizationQueue: Queue<NormalizationJobPayload>,
   ) {}
 
   async preview(
@@ -186,6 +194,32 @@ export class ImportsService {
     });
 
     const saved = await this.importJobRepository.save(entity);
+
+    try {
+      await this.normalizationQueue.add(
+        'normalize-import',
+        { importJobId: saved.id },
+        { jobId: `normalize-${saved.id}` },
+      );
+      await this.importJobRepository.update(
+        { id: saved.id },
+        { status: ImportJobStatus.QUEUED },
+      );
+      saved.status = ImportJobStatus.QUEUED;
+    } catch (error) {
+      await this.importJobRepository.update(
+        { id: saved.id },
+        {
+          status: ImportJobStatus.FAILED,
+          errorSummary: {
+            reason: 'Failed to enqueue normalization job',
+            detail: error instanceof Error ? error.message : String(error),
+          },
+        },
+      );
+      throw error;
+    }
+
     const response = toImportJobResponse(saved);
 
     await this.auditService.record({
@@ -248,6 +282,57 @@ export class ImportsService {
     }
 
     return toImportJobResponse(entity);
+  }
+
+  async reprocess(
+    id: string,
+    actorUserId: string,
+  ): Promise<ImportJobResponse> {
+    const existing = await this.importJobRepository.findOne({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Import job ${id} not found`);
+    }
+
+    if (
+      existing.status === ImportJobStatus.PROCESSING ||
+      existing.status === ImportJobStatus.RECONCILING
+    ) {
+      throw new ConflictException(
+        `Import job ${id} is currently ${existing.status} and cannot be reprocessed`,
+      );
+    }
+
+    const previousStatus = existing.status;
+
+    await this.importJobRepository.update(
+      { id },
+      {
+        status: ImportJobStatus.QUEUED,
+        totalRows: 0,
+        processedRows: 0,
+        errorRows: 0,
+        errorSummary: null,
+        completedAt: null,
+      },
+    );
+
+    await this.normalizationQueue.add(
+      'normalize-import',
+      { importJobId: id },
+      { jobId: `reprocess-${id}-${Date.now()}` },
+    );
+
+    await this.auditService.record({
+      actorUserId,
+      action: 'IMPORT_REPROCESS_REQUESTED',
+      entityType: 'ImportJob',
+      entityId: id,
+      beforeState: { status: previousStatus },
+      afterState: { status: ImportJobStatus.QUEUED },
+      metadata: { storageKey: existing.storageKey },
+    });
+
+    return this.findByIdOrThrow(id);
   }
 
   private assertUploadedFile(

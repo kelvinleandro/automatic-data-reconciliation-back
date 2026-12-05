@@ -5,7 +5,9 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 import type { Repository } from 'typeorm';
+import type { NormalizationJobPayload } from '../../common/queues/queue.constants.js';
 import type { StorageService } from '../../common/storage/storage.service.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type {
@@ -70,6 +72,7 @@ describe('ImportsService', () => {
     })),
     save: vi.fn(async (entity: ImportJobEntity) => entity),
     findOne: vi.fn(),
+    update: vi.fn().mockResolvedValue({ affected: 1 }),
     createQueryBuilder: vi.fn(),
   };
 
@@ -85,6 +88,10 @@ describe('ImportsService', () => {
     record: vi.fn(),
   };
 
+  const normalizationQueue = {
+    add: vi.fn().mockResolvedValue({ id: 'job-1' }),
+  };
+
   let service: ImportsService;
 
   beforeEach(() => {
@@ -94,10 +101,11 @@ describe('ImportsService', () => {
       columnMappingsService as unknown as ColumnMappingsService,
       storageService as unknown as StorageService,
       auditService as unknown as AuditService,
+      normalizationQueue as unknown as Queue<NormalizationJobPayload>,
     );
   });
 
-  it('uploads a valid CSV to MinIO, persists ImportJob, and records audit log', async () => {
+  it('uploads a valid CSV to MinIO, enqueues normalization, and records audit log', async () => {
     const file = createBankFile();
     columnMappingsService.findByIdOrThrow.mockResolvedValue(bankMapping);
     repository.findOne.mockResolvedValue(null);
@@ -119,8 +127,13 @@ describe('ImportsService', () => {
         body: file.buffer,
       }),
     );
+    expect(normalizationQueue.add).toHaveBeenCalledWith(
+      'normalize-import',
+      { importJobId: job.id },
+      { jobId: `normalize-${job.id}` },
+    );
     expect(job.fileHash).toBe(computeFileSha256(file.buffer));
-    expect(job.status).toBe(ImportJobStatus.PENDING);
+    expect(job.status).toBe(ImportJobStatus.QUEUED);
     expect(auditService.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'IMPORT_UPLOADED',

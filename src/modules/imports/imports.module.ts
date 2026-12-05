@@ -1,5 +1,7 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { QUEUE_NAMES } from '../../common/queues/queue.constants.js';
 import { StorageModule } from '../../common/storage/storage.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { ColumnMappingsController } from './column-mappings.controller.js';
@@ -12,6 +14,7 @@ import { ImportsService } from './imports.service.js';
 @Module({
   imports: [
     TypeOrmModule.forFeature([ColumnMappingEntity, ImportJobEntity]),
+    BullModule.registerQueue({ name: QUEUE_NAMES.NORMALIZATION }),
     StorageModule,
     AuditModule,
   ],

@@ -98,4 +98,18 @@ export class ImportsController {
   ): Promise<ImportJobResponse> {
     return this.importsService.findByIdOrThrow(id);
   }
+
+  @Post(':id/reprocess')
+  @Roles(UserRole.ADMIN, UserRole.ANALYST)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary:
+      'Re-run normalization from the original file stored in MinIO without re-uploading',
+  })
+  reprocess(
+    @Param('id', { schema: importJobIdParamSchema }) id: string,
+    @CurrentUser() user: UserResponse,
+  ): Promise<ImportJobResponse> {
+    return this.importsService.reprocess(id, user.id);
+  }
 }
