@@ -4,6 +4,9 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { validateEnv } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -12,6 +15,9 @@ import { DatabaseModule } from './database/database.module.js';
       validate: validateEnv,
     }),
     DatabaseModule,
+    UsersModule,
+    AuthModule,
+    AuditModule,
   ],
   controllers: [AppController],
   providers: [AppService],

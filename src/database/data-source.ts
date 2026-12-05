@@ -14,5 +14,3 @@ export const AppDataSource = new DataSource({
   migrations: [path.join(import.meta.dirname, 'migrations/*.{js,ts}')],
   synchronize: false,
 });
-
-export default AppDataSource;
