@@ -7,6 +7,11 @@ import {
   QUEUE_NAMES,
   type ReconciliationJobPayload,
 } from '../../../common/queues/queue.constants.js';
+import {
+  buildDivergenceDrafts,
+  type PersistedMatchRef,
+} from '../../divergences/divergences.generator.js';
+import { DivergenceEntity } from '../../divergences/entities/divergence.entity.js';
 import { ImportSourceType } from '../../imports/enums/import.enums.js';
 import { NormalizedTransactionEntity } from '../../normalization/entities/normalized-transaction.entity.js';
 import type {
@@ -104,6 +109,8 @@ export class ReconciliationProcessor extends WorkerHost {
       await this.dataSource.transaction(async (manager) => {
         const matchRepo = manager.getRepository(ReconciliationMatchEntity);
         const itemRepo = manager.getRepository(ReconciliationMatchItemEntity);
+        const divergenceRepo = manager.getRepository(DivergenceEntity);
+        const persistedMatchRefs: PersistedMatchRef[] = [];
 
         for (const match of output.matches) {
           const savedMatch = await matchRepo.save(
@@ -128,6 +135,14 @@ export class ReconciliationProcessor extends WorkerHost {
             }),
           );
 
+          persistedMatchRefs.push({
+            id: savedMatch.id,
+            matchType: match.matchType,
+            status: match.status,
+            amountVarianceCents: match.amountVarianceCents,
+            dateVarianceDays: match.dateVarianceDays,
+          });
+
           const items = [
             ...match.bankTransactionIds.map((transactionId) =>
               itemRepo.create({
@@ -150,12 +165,28 @@ export class ReconciliationProcessor extends WorkerHost {
           await itemRepo.save(items);
         }
 
+        const divergenceDrafts = buildDivergenceDrafts({
+          runId: run.id,
+          matches: persistedMatchRefs,
+          unmatchedBankTransactionIds: output.unmatchedBankTransactionIds,
+          unmatchedFinancialTransactionIds:
+            output.unmatchedFinancialTransactionIds,
+          duplicates: output.duplicates,
+        });
+
+        if (divergenceDrafts.length > 0) {
+          await divergenceRepo.save(
+            divergenceDrafts.map((draft) => divergenceRepo.create(draft)),
+          );
+        }
+
         await manager.getRepository(ReconciliationRunEntity).update(
           { id: run.id },
           {
             status: ReconciliationRunStatus.COMPLETED,
             summary: {
               ...output.summary,
+              divergencesGeneratedCount: divergenceDrafts.length,
               unmatchedBankTransactionIds: output.unmatchedBankTransactionIds,
               unmatchedFinancialTransactionIds:
                 output.unmatchedFinancialTransactionIds,
