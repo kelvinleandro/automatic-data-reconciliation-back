@@ -6,6 +6,7 @@ import { validateEnv } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ImportsModule } from './modules/imports/imports.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { UsersModule } from './modules/users/users.module.js';
     UsersModule,
     AuthModule,
     AuditModule,
+    ImportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
