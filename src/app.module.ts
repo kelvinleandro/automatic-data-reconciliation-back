@@ -9,6 +9,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
 import { NormalizationModule } from './modules/normalization/normalization.module.js';
+import { ReconciliationModule } from './modules/reconciliation/reconciliation.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -24,6 +25,7 @@ import { UsersModule } from './modules/users/users.module.js';
     AuditModule,
     ImportsModule,
     NormalizationModule,
+    ReconciliationModule,
   ],
   controllers: [AppController],
   providers: [AppService],
