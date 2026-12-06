@@ -11,6 +11,7 @@ import { DivergencesModule } from './modules/divergences/divergences.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
 import { NormalizationModule } from './modules/normalization/normalization.module.js';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module.js';
+import { ReportingModule } from './modules/reporting/reporting.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -28,6 +29,7 @@ import { UsersModule } from './modules/users/users.module.js';
     NormalizationModule,
     ReconciliationModule,
     DivergencesModule,
+    ReportingModule,
   ],
   controllers: [AppController],
   providers: [AppService],
