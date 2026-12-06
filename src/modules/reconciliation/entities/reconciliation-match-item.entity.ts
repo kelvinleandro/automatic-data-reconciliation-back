@@ -6,6 +6,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
 import { ImportSourceType } from '../../imports/enums/import.enums.js';
 import { NormalizedTransactionEntity } from '../../normalization/entities/normalized-transaction.entity.js';
@@ -28,7 +29,7 @@ export class ReconciliationMatchItemEntity {
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'match_id' })
-  match: ReconciliationMatchEntity;
+  match: Relation<ReconciliationMatchEntity>;
 
   @Column({ name: 'transaction_id', type: 'uuid' })
   transactionId: string;

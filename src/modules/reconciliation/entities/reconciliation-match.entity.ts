@@ -7,6 +7,7 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  type Relation,
   UpdateDateColumn,
 } from 'typeorm';
 import { UserEntity } from '../../users/entities/user.entity.js';
@@ -92,7 +93,7 @@ export class ReconciliationMatchEntity {
   justification: string | null;
 
   @OneToMany(() => ReconciliationMatchItemEntity, (item) => item.match)
-  items: ReconciliationMatchItemEntity[];
+  items: Relation<ReconciliationMatchItemEntity[]>;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Redis } from 'ioredis';
 import type { EnvConfig } from '../../config/env.schema.js';
 
 @Module({
@@ -10,12 +11,15 @@ import type { EnvConfig } from '../../config/env.schema.js';
       useFactory: (configService: ConfigService<EnvConfig, true>) => {
         const password = configService.get('REDIS_PASSWORD', { infer: true });
 
+        const connection = new Redis({
+          host: configService.get('REDIS_HOST', { infer: true }),
+          port: configService.get('REDIS_PORT', { infer: true }),
+          ...(password ? { password } : {}),
+          maxRetriesPerRequest: null,
+        });
+
         return {
-          connection: {
-            host: configService.get('REDIS_HOST', { infer: true }),
-            port: configService.get('REDIS_PORT', { infer: true }),
-            ...(password ? { password } : {}),
-          },
+          connection,
           defaultJobOptions: {
             attempts: 3,
             backoff: {
