@@ -1,132 +1,108 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Automatic Data Reconciliation API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A production-ready **NestJS 12** REST API for **automated financial data reconciliation** between bank statements and internal financial/ERP reports.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Built as a single-tenant enterprise backend, it automates file ingestion, data normalization, multi-layer `1:1` and `1:N` / `N:1` matching with configurable tolerances, divergence management with mandatory audit trails, and CSV/XLSX reporting.
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Key Capabilities
 
-## Project setup
+- **Identity & RBAC (`ADMIN`, `ANALYST`, `VIEWER`):** JWT access tokens + rotating SHA-256 refresh tokens with reuse theft detection, scrypt timing-safe password hashing, and global guards.
+- **Flexible Data Imports (CSV & XLSX):** Reusable column mapping templates for `BANK_STATEMENT` and `FINANCIAL_REPORT`, RFC 4180 quoted-field preview, SHA-256 duplicate file blocking (`409 Conflict`), and immutable raw file storage in **MinIO**.
+- **Asynchronous Batch Normalization (BullMQ + Redis):** Streaming `csv-parse` and `ExcelJS` workers process 100k+ row files in batches without HTTP timeouts. Raw evidence stays immutable in MinIO while PostgreSQL stores only `normalized_transactions` (dates in ISO `YYYY-MM-DD`, ISO 4217 currency codes, integer-cent `BIGINT` amounts with zero floating-point math, mixed `EN_US`/`PT_BR` locale support).
+- **Deterministic Reconciliation Engine (`1:1` & `1:N` / `N:1`):**
+  - Composite key matching (`reference_code` + `transaction_date` + monetary amount) with configurable weights and thresholds (`AUTO_MATCHED`, `SUGGESTED`, `AMBIGUOUS`).
+  - Configurable variance tolerances (e.g., `±2%` amount, `±1` day) and bounded `1:N` / `N:1` aggregate subset matching (2–3 splits).
+  - Cross-currency safety: never auto-matches across currencies, but surfaces shared references in different currencies as `CURRENCY_MISMATCH` for analyst resolution.
+  - Database-enforced uniqueness: PostgreSQL partial unique index on `reconciliation_match_items (transaction_id) WHERE is_active = true` prevents double-matching even under concurrency.
+- **Divergence Management & Immutable Audit Trail:** Automated generation of 8 divergence types, assignment workflow, state transitions (`OPEN` → `IN_REVIEW` → `RESOLVED` | `IGNORED`), suggestion confirmation/rejection, manual `1:1`/`1:N` matching (including cross-currency with mandatory justification), and append-only `audit_logs`.
+- **Reporting & Exports:** Per-currency reconciliation KPIs (never mixing currencies) and audited exports in **CSV** (RFC 4180) and **XLSX** (3-sheet Excel workbook: `Summary`, `Reconciled`, `Divergences`).
 
-```bash
-$ npm install
-```
+---
 
-## Compile and run the project
+## Tech Stack
 
-```bash
-# development
-$ npm run start
+| Layer | Technology |
+| --- | --- |
+| Runtime & Language | Node.js 24+, TypeScript 6 (ESM) |
+| Framework | NestJS 12 (`@nestjs/common`, `@nestjs/config`, `@nestjs/swagger`) |
+| Validation | Zod + `StandardSchemaValidationPipe` |
+| Database & ORM | PostgreSQL 17 + TypeORM (versioned migrations) |
+| Queues & Cache | Redis 7 + BullMQ (`@nestjs/bullmq`) |
+| Object Storage | MinIO (S3-compatible via `@aws-sdk/client-s3`) |
+| File Parsing & Export | `csv-parse`, `exceljs` |
+| Testing & Quality | Vitest, Supertest, `oxlint` (`--type-aware`), Prettier |
 
-# watch mode
-$ npm run start:dev
+---
 
-# production mode
-$ npm run start:prod
-```
+## Getting Started
 
-## Run tests
+### Prerequisites
 
-```bash
-# unit tests
-$ npm run test
+- Node.js `>= 24`
+- Docker & Docker Compose
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 1. Configure Environment
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+cp .env.example .env
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Adjust any values in `.env` if needed (default ports: PostgreSQL `5432`, Redis `6379`, MinIO `9000`/`9001`, API `3000`).
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+### 2. Start Local Infrastructure
 
 ```bash
-$ npx @nestjs/observe link
+docker compose up -d
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
+### 3. Install Dependencies, Run Migrations & Seed Admin
 
 ```bash
-$ npm install @nestjs/observe
+npm install
+npm run migration:run
+npm run seed:admin
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+Default seeded admin credentials (overridable via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`):
+- Email: `admin@reconciliation.local`
+- Password: `Admin12345!`
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+### 4. Start the API
 
-## Resources
+```bash
+npm run start:dev
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+- API: `http://localhost:3000`
+- Swagger / OpenAPI UI: `http://localhost:3000/docs`
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+---
 
-## Support
+## Scripts
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+npm run start:dev         # Start in watch mode
+npm run build             # Compile TypeScript to dist/
+npm run start:prod        # Run compiled app (node dist/main)
+npm run lint              # Run type-aware oxlint
+npm run format            # Format src/ and test/ with Prettier
+npm test                  # Run Vitest unit test suite
+npm run test:cov          # Run unit tests with V8 coverage
+npm run test:e2e          # Run end-to-end tests
+npm run migration:run     # Apply pending TypeORM migrations
+npm run migration:revert  # Revert the last applied migration
+npm run seed:admin        # Idempotently seed initial ADMIN user
+```
 
-## Stay in touch
+---
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Docker (Production Image)
 
-## License
+Build the lightweight multi-stage image (Alpine-based, production dependencies only, non-root `node` user):
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```bash
+docker build -t automatic-data-reconciliation-back:latest .
+docker run --env-file .env -p 3000:3000 automatic-data-reconciliation-back:latest
+```
