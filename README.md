@@ -4,6 +4,8 @@ A production-ready **NestJS 12** REST API for **automated financial data reconci
 
 Built as a single-tenant enterprise backend, it automates file ingestion, data normalization, multi-layer `1:1` and `1:N` / `N:1` matching with configurable tolerances, divergence management with mandatory audit trails, and CSV/XLSX reporting.
 
+> **Frontend Repository:** [automatic-data-reconciliation-front](https://github.com/kelvinleandro/automatic-data-reconciliation-front)
+
 ---
 
 ## Key Capabilities
