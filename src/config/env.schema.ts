@@ -12,6 +12,7 @@ export const envSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
+  CORS_ORIGINS: z.string().trim().optional().default(''),
 
   DB_HOST: z.string().trim().min(1),
   DB_PORT: z.coerce.number().int().positive().default(5432),

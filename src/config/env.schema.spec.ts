@@ -54,6 +54,7 @@ describe('validateEnv', () => {
 
     expect(parsed.NODE_ENV).toBe('development');
     expect(parsed.PORT).toBe(3000);
+    expect(parsed.CORS_ORIGINS).toBe('');
     expect(parsed.DB_PORT).toBe(5432);
     expect(parsed.REDIS_PORT).toBe(6379);
     expect(parsed.REDIS_PASSWORD).toBe('');
